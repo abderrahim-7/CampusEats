@@ -3,11 +3,12 @@
 Food-ordering app for a university campus. Four services behind an API gateway.
 
 ## Architecture
-- services/gateway       — routes /api/* to services, validates JWT (port 8000)
-- services/user          — signup, login, JWT issuing (port 8001)
-- services/catalog       — restaurants and menu items (port 8002)
-- services/order         — cart and orders (port 8003)
-- services/notification  — consumes events, sends emails (port 8004)
+
+- services/gateway — routes /api/\* to services, validates JWT (port 8000)
+- services/user — signup, login, JWT issuing (port 8001)
+- services/catalog — restaurants and menu items (port 8002)
+- services/order — cart and orders (port 8003)
+- services/notification — consumes events, sends emails (port 8004)
 - Each service owns its own Postgres database. No service reads another's DB
   and no service imports another service's code.
 - Services talk to each other over REST using the URLs in their environment
@@ -15,6 +16,7 @@ Food-ordering app for a university campus. Four services behind an API gateway.
 - Async events go through RabbitMQ, exchange `campuseats.events`.
 
 ## Routing through the gateway
+
 - A service exposes `GET /health` and its routes under its plural noun:
   user → /users/..., catalog → /restaurants/..., order → /orders/...
 - The gateway forwards /api/<noun>/<path> to <service>/<noun>/<path>,
@@ -26,6 +28,7 @@ Food-ordering app for a university campus. Four services behind an API gateway.
   from the token. Services trust X-User-Id and never decode JWTs themselves.
 
 ## Conventions
+
 - Python 3.12, FastAPI, SQLAlchemy 2, Pydantic v2, pytest, ruff.
 - One folder per service: app/, tests/, Dockerfile, pyproject.toml.
   Copy templates/service/ for a new service.
@@ -36,14 +39,18 @@ Food-ordering app for a university campus. Four services behind an API gateway.
   Docker uses Postgres.
 - Money is stored as an integer number of centimes, never as a float.
 - Secrets only via environment variables; never commit .env.
+- All database models must use explicit table names
+  and all database columns must use snake_case.
 
 ## Commands
-- make install   — install dev dependencies
-- make test      — run every service's tests
-- make lint      — ruff check
+
+- make install — install dev dependencies
+- make test — run every service's tests
+- make lint — ruff check
 - make up / down — start / stop everything with Docker Compose
 
 ## Working with me (the student)
+
 - You cannot run commands. Give complete files with their paths,
   then the exact commands for me to run.
 - When I paste errors or test output, fix only what they show.
