@@ -99,3 +99,8 @@ def test_adding_a_menu_item_needs_a_token(client, calls):
 @pytest.mark.parametrize("method", ["PATCH", "DELETE"])
 def test_changing_a_restaurant_needs_a_token(client, calls, method):
     assert_needs_token(client, calls, method, "/api/restaurants/3")
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_changing_a_menu_item_needs_a_token(client, calls, method):
+    assert_needs_token(client, calls, method, "/api/restaurants/3/menu/5")

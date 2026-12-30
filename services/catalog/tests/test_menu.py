@@ -122,3 +122,72 @@ def test_view_item_of_unknown_restaurant(client):
 
 def test_view_menu_item_is_documented(client):
     assert operation(client, ITEM_PATH, "get")["description"]
+
+
+def test_update_menu_item(client, restaurant_id):
+    item = add_item(client, restaurant_id).json()
+    url = f"/restaurants/{restaurant_id}/menu/{item['id']}"
+
+    response = client.patch(url, json={"price_centimes": 4000, "available": False})
+
+    assert response.status_code == 200
+    assert response.json() == {**item, "price_centimes": 4000, "available": False}
+    assert client.get(url).json() == response.json()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"price_centimes": -1},
+        {"price_centimes": 12.5},
+        {"price_centimes": None},
+        {"name": ""},
+        {"name": None},
+        {"available": None},
+    ],
+)
+def test_invalid_update_is_rejected(client, restaurant_id, payload):
+    item = add_item(client, restaurant_id).json()
+    response = client.patch(f"/restaurants/{restaurant_id}/menu/{item['id']}", json=payload)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_delete_menu_item(client, restaurant_id):
+    item = add_item(client, restaurant_id).json()
+    url = f"/restaurants/{restaurant_id}/menu/{item['id']}"
+
+    response = client.delete(url)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert client.get(url).status_code == 404
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_change_unknown_menu_item(client, restaurant_id, method):
+    response = client.request(method, f"/restaurants/{restaurant_id}/menu/999", json={})
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MENU_ITEM_NOT_FOUND"
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_change_item_of_unknown_restaurant(client, method):
+    response = client.request(method, "/restaurants/999/menu/1", json={})
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESTAURANT_NOT_FOUND"
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_change_item_of_another_restaurant(client, restaurant_id, method):
+    other = client.post("/restaurants", json={"name": "Snack Atlas"}).json()["id"]
+    item = add_item(client, other).json()
+    url = f"/restaurants/{restaurant_id}/menu/{item['id']}"
+    response = client.request(method, url, json={})
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MENU_ITEM_NOT_FOUND"
+
+
+@pytest.mark.parametrize("method", ["patch", "delete"])
+def test_change_item_endpoints_are_documented(client, method):
+    assert operation(client, ITEM_PATH, method)["description"]

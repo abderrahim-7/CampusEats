@@ -36,6 +36,14 @@ class MenuItemIn(BaseModel):
     available: StrictBool = True
 
 
+class MenuItemPatch(BaseModel):
+    """Omitted fields stay unchanged. An explicit null is rejected."""
+
+    name: Name = None
+    price_centimes: PriceCentimes = None
+    available: StrictBool = None
+
+
 class MenuItemOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -181,3 +189,36 @@ def get_menu(restaurant_id: int, db: Session = Depends(get_db)):
 )
 def get_menu_item(restaurant_id: int, item_id: int, db: Session = Depends(get_db)) -> MenuItem:
     return find_menu_item(db, restaurant_id, item_id)
+
+
+@router.patch(
+    "/{restaurant_id}/menu/{item_id}",
+    response_model=MenuItemOut,
+    summary="Update a menu item",
+    description=(
+        "Changes only the fields sent. Returns 404 RESTAURANT_NOT_FOUND or MENU_ITEM_NOT_FOUND, "
+        "or 422 VALIDATION_ERROR. The gateway requires a valid token."
+    ),
+)
+def update_menu_item(
+    restaurant_id: int, item_id: int, body: MenuItemPatch, db: Session = Depends(get_db)
+) -> MenuItem:
+    item = find_menu_item(db, restaurant_id, item_id)
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(item, field, value)
+    db.commit()
+    return item
+
+
+@router.delete(
+    "/{restaurant_id}/menu/{item_id}",
+    status_code=204,
+    summary="Delete a menu item",
+    description=(
+        "Deletes an item. Returns 404 RESTAURANT_NOT_FOUND or MENU_ITEM_NOT_FOUND. "
+        "The gateway requires a valid token."
+    ),
+)
+def delete_menu_item(restaurant_id: int, item_id: int, db: Session = Depends(get_db)) -> None:
+    db.delete(find_menu_item(db, restaurant_id, item_id))
+    db.commit()
