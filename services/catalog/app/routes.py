@@ -145,3 +145,18 @@ def delete_restaurant(restaurant_id: int, db: Session = Depends(get_db)) -> None
     db.execute(delete(MenuItem).where(MenuItem.restaurant_id == restaurant_id))
     db.delete(restaurant)
     db.commit()
+
+
+@router.get(
+    "/{restaurant_id}/menu",
+    response_model=list[MenuItemOut],
+    summary="View a menu",
+    description=(
+        "Returns every item, including unavailable ones, ordered by id. "
+        "Returns 404 RESTAURANT_NOT_FOUND. No token is needed."
+    ),
+)
+def get_menu(restaurant_id: int, db: Session = Depends(get_db)):
+    find_restaurant(db, restaurant_id)
+    query = select(MenuItem).where(MenuItem.restaurant_id == restaurant_id).order_by(MenuItem.id)
+    return db.scalars(query).all()

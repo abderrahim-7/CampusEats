@@ -61,3 +61,30 @@ def test_menu_item_table_and_columns():
         "price_centimes",
         "available",
     }
+
+
+def test_view_menu_includes_unavailable_items(client, restaurant_id):
+    first = add_item(client, restaurant_id).json()
+    second = add_item(client, restaurant_id, name="Harira", available=False).json()
+
+    response = client.get(f"/restaurants/{restaurant_id}/menu")
+
+    assert response.status_code == 200
+    assert response.json() == [first, second]
+    assert response.json()[1]["available"] is False
+
+
+def test_view_menu_only_shows_this_restaurant(client, restaurant_id):
+    other = client.post("/restaurants", json={"name": "Snack Atlas"}).json()["id"]
+    add_item(client, other)
+    assert client.get(f"/restaurants/{restaurant_id}/menu").json() == []
+
+
+def test_view_menu_of_unknown_restaurant(client):
+    response = client.get("/restaurants/999/menu")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESTAURANT_NOT_FOUND"
+
+
+def test_view_menu_is_documented(client):
+    assert operation(client, "/restaurants/{restaurant_id}/menu", "get")["description"]
