@@ -1,3 +1,4 @@
+import pytest
 from conftest import make_token
 
 
@@ -93,3 +94,8 @@ def assert_needs_token(client, calls, method: str, path: str):
 
 def test_adding_a_menu_item_needs_a_token(client, calls):
     assert_needs_token(client, calls, "POST", "/api/restaurants/3/menu")
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_changing_a_restaurant_needs_a_token(client, calls, method):
+    assert_needs_token(client, calls, method, "/api/restaurants/3")

@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
@@ -111,3 +111,37 @@ def create_menu_item(
     db.add(item)
     db.commit()
     return item
+
+
+@router.patch(
+    "/{restaurant_id}",
+    response_model=RestaurantOut,
+    summary="Rename a restaurant",
+    description=(
+        "Changes the name. Returns 404 RESTAURANT_NOT_FOUND or 422 VALIDATION_ERROR. "
+        "The gateway requires a valid token."
+    ),
+)
+def update_restaurant(
+    restaurant_id: int, body: RestaurantIn, db: Session = Depends(get_db)
+) -> Restaurant:
+    restaurant = find_restaurant(db, restaurant_id)
+    restaurant.name = body.name
+    db.commit()
+    return restaurant
+
+
+@router.delete(
+    "/{restaurant_id}",
+    status_code=204,
+    summary="Delete a restaurant",
+    description=(
+        "Deletes a restaurant and its menu items. Returns 404 RESTAURANT_NOT_FOUND. "
+        "The gateway requires a valid token."
+    ),
+)
+def delete_restaurant(restaurant_id: int, db: Session = Depends(get_db)) -> None:
+    restaurant = find_restaurant(db, restaurant_id)
+    db.execute(delete(MenuItem).where(MenuItem.restaurant_id == restaurant_id))
+    db.delete(restaurant)
+    db.commit()
