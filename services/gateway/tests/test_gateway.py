@@ -1,3 +1,4 @@
+import pytest
 from conftest import make_token
 
 
@@ -82,3 +83,19 @@ def test_creating_a_restaurant_needs_a_valid_token(client, calls):
 def test_create_restaurant_is_forwarded_to_catalog(client, calls):
     client.post("/api/restaurants/", json={"name": "Chez Amina"}, headers=auth(make_token()))
     assert str(calls[0].url) == "http://catalog:8002/restaurants"
+
+
+def assert_needs_token(client, calls, method: str, path: str):
+    response = client.request(method, path, json={})
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "UNAUTHORIZED"
+    assert calls == []
+
+
+def test_adding_a_menu_item_needs_a_token(client, calls):
+    assert_needs_token(client, calls, "POST", "/api/restaurants/3/menu")
+
+
+@pytest.mark.parametrize("method", ["PATCH", "DELETE"])
+def test_changing_a_restaurant_needs_a_token(client, calls, method):
+    assert_needs_token(client, calls, method, "/api/restaurants/3")
