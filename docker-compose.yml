@@ -17,6 +17,7 @@ services:
       ORDER_URL: http://order:8003
     depends_on:
       - user
+      - catalog
 
   user:
     build: ./services/user
