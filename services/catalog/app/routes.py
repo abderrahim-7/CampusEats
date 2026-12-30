@@ -4,9 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, StringConstraints
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.errors import ApiError
 from app.models import Restaurant
 
 router = APIRouter(prefix="/restaurants", tags=["restaurants"])
@@ -38,4 +40,30 @@ def create_restaurant(body: RestaurantIn, db: Session = Depends(get_db)) -> Rest
     restaurant = Restaurant(name=body.name)
     db.add(restaurant)
     db.commit()
+    return restaurant
+
+
+@router.get(
+    "",
+    response_model=list[RestaurantOut],
+    summary="List restaurants",
+    description="Returns every restaurant, ordered by id. No token is needed.",
+)
+def list_restaurants(db: Session = Depends(get_db)):
+    return db.scalars(select(Restaurant).order_by(Restaurant.id)).all()
+
+
+@router.get(
+    "/{restaurant_id}",
+    response_model=RestaurantOut,
+    summary="View a restaurant",
+    description=(
+        "Returns one restaurant. Returns 404 RESTAURANT_NOT_FOUND if the id is unknown. "
+        "No token is needed."
+    ),
+)
+def get_restaurant(restaurant_id: int, db: Session = Depends(get_db)) -> Restaurant:
+    restaurant = db.get(Restaurant, restaurant_id)
+    if restaurant is None:
+        raise ApiError(404, "RESTAURANT_NOT_FOUND", f"Restaurant {restaurant_id} does not exist.")
     return restaurant
