@@ -3,17 +3,24 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Restaurant
+from app.errors import ApiError
+from app.models import MenuItem, Restaurant
 
 router = APIRouter(prefix="/restaurants", tags=["restaurants"])
 
 
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+# Strict: rejects 12.5, 12.0 and "12". The upper bound is the largest Postgres INTEGER.
+PriceCentimes = Annotated[int, Field(strict=True, ge=0, le=2_147_483_647)]
+
+
 class RestaurantIn(BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    name: Name
 
 
 class RestaurantOut(BaseModel):
@@ -21,6 +28,28 @@ class RestaurantOut(BaseModel):
 
     id: int
     name: str
+
+
+class MenuItemIn(BaseModel):
+    name: Name
+    price_centimes: PriceCentimes
+    available: StrictBool = True
+
+
+class MenuItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    price_centimes: int
+    available: bool
+
+
+def find_restaurant(db: Session, restaurant_id: int) -> Restaurant:
+    restaurant = db.get(Restaurant, restaurant_id)
+    if restaurant is None:
+        raise ApiError(404, "RESTAURANT_NOT_FOUND", f"Restaurant {restaurant_id} does not exist.")
+    return restaurant
 
 
 # The path is "" and not "/": the gateway strips the trailing slash before forwarding.
@@ -39,3 +68,46 @@ def create_restaurant(body: RestaurantIn, db: Session = Depends(get_db)) -> Rest
     db.add(restaurant)
     db.commit()
     return restaurant
+
+
+@router.get(
+    "",
+    response_model=list[RestaurantOut],
+    summary="List restaurants",
+    description="Returns every restaurant, ordered by id. No token is needed.",
+)
+def list_restaurants(db: Session = Depends(get_db)):
+    return db.scalars(select(Restaurant).order_by(Restaurant.id)).all()
+
+
+@router.get(
+    "/{restaurant_id}",
+    response_model=RestaurantOut,
+    summary="View a restaurant",
+    description=(
+        "Returns one restaurant. Returns 404 RESTAURANT_NOT_FOUND if the id is unknown. "
+        "No token is needed."
+    ),
+)
+def get_restaurant(restaurant_id: int, db: Session = Depends(get_db)) -> Restaurant:
+    return find_restaurant(db, restaurant_id)
+
+
+@router.post(
+    "/{restaurant_id}/menu",
+    status_code=201,
+    response_model=MenuItemOut,
+    summary="Add a menu item",
+    description=(
+        "Adds an item to a restaurant's menu. Returns 404 RESTAURANT_NOT_FOUND or "
+        "422 VALIDATION_ERROR. The gateway requires a valid token."
+    ),
+)
+def create_menu_item(
+    restaurant_id: int, body: MenuItemIn, db: Session = Depends(get_db)
+) -> MenuItem:
+    find_restaurant(db, restaurant_id)
+    item = MenuItem(restaurant_id=restaurant_id, **body.model_dump())
+    db.add(item)
+    db.commit()
+    return item
