@@ -68,3 +68,17 @@ def test_unreachable_service_is_503(client):
     response = client.get("/api/orders/down", headers=auth(make_token()))
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "SERVICE_UNAVAILABLE"
+
+
+def test_creating_a_restaurant_needs_a_valid_token(client, calls):
+    bad = make_token(secret="another-secret-that-is-32-bytes-long!!")
+    for headers in ({}, auth(bad)):
+        response = client.post("/api/restaurants/", json={"name": "Chez Amina"}, headers=headers)
+        assert response.status_code == 401
+        assert response.json()["error"]["code"] == "UNAUTHORIZED"
+    assert calls == []
+
+
+def test_create_restaurant_is_forwarded_to_catalog(client, calls):
+    client.post("/api/restaurants/", json={"name": "Chez Amina"}, headers=auth(make_token()))
+    assert str(calls[0].url) == "http://catalog:8002/restaurants"

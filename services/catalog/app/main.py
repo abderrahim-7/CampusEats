@@ -7,6 +7,7 @@ from app.db import Base, engine
 from app.errors import install_error_handlers
 from app.routes import router
 
+# Name reported by GET /health.
 SERVICE_NAME = "catalog"
 
 
