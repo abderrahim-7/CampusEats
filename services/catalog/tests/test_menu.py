@@ -88,3 +88,37 @@ def test_view_menu_of_unknown_restaurant(client):
 
 def test_view_menu_is_documented(client):
     assert operation(client, "/restaurants/{restaurant_id}/menu", "get")["description"]
+
+
+ITEM_PATH = "/restaurants/{restaurant_id}/menu/{item_id}"
+
+
+def test_view_menu_item(client, restaurant_id):
+    item = add_item(client, restaurant_id).json()
+    response = client.get(f"/restaurants/{restaurant_id}/menu/{item['id']}")
+    assert response.status_code == 200
+    assert response.json() == item
+
+
+def test_view_unknown_menu_item(client, restaurant_id):
+    response = client.get(f"/restaurants/{restaurant_id}/menu/999")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MENU_ITEM_NOT_FOUND"
+
+
+def test_view_item_of_another_restaurant(client, restaurant_id):
+    other = client.post("/restaurants", json={"name": "Snack Atlas"}).json()["id"]
+    item = add_item(client, other).json()
+    response = client.get(f"/restaurants/{restaurant_id}/menu/{item['id']}")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "MENU_ITEM_NOT_FOUND"
+
+
+def test_view_item_of_unknown_restaurant(client):
+    response = client.get("/restaurants/999/menu/1")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "RESTAURANT_NOT_FOUND"
+
+
+def test_view_menu_item_is_documented(client):
+    assert operation(client, ITEM_PATH, "get")["description"]

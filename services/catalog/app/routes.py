@@ -52,6 +52,14 @@ def find_restaurant(db: Session, restaurant_id: int) -> Restaurant:
     return restaurant
 
 
+def find_menu_item(db: Session, restaurant_id: int, item_id: int) -> MenuItem:
+    find_restaurant(db, restaurant_id)
+    item = db.get(MenuItem, item_id)
+    if item is None or item.restaurant_id != restaurant_id:
+        raise ApiError(404, "MENU_ITEM_NOT_FOUND", f"Menu item {item_id} does not exist.")
+    return item
+
+
 # The path is "" and not "/": the gateway strips the trailing slash before forwarding.
 @router.post(
     "",
@@ -160,3 +168,16 @@ def get_menu(restaurant_id: int, db: Session = Depends(get_db)):
     find_restaurant(db, restaurant_id)
     query = select(MenuItem).where(MenuItem.restaurant_id == restaurant_id).order_by(MenuItem.id)
     return db.scalars(query).all()
+
+
+@router.get(
+    "/{restaurant_id}/menu/{item_id}",
+    response_model=MenuItemOut,
+    summary="View a menu item",
+    description=(
+        "Returns one item. Returns 404 RESTAURANT_NOT_FOUND, or MENU_ITEM_NOT_FOUND if the "
+        "item is unknown or belongs to another restaurant. No token is needed."
+    ),
+)
+def get_menu_item(restaurant_id: int, item_id: int, db: Session = Depends(get_db)) -> MenuItem:
+    return find_menu_item(db, restaurant_id, item_id)
